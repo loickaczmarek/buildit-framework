@@ -193,11 +193,8 @@ Initialise: `cycle = 0`.
 
    Read the tracking file status.
 
-   If status has not changed from before the subagent ran:
-   - If the tracking file has a `## Last error` section, build stopped deliberately — stop and report its content:
-     > "buildit-feature-build stopped: [Last error line]. Fix it, then run `/buildit-feature-build [feature-name]`."
-   - Otherwise (no `## Last error` section), stop with message:
-     > "Tracking file status unchanged after buildit-feature-build — possible subagent failure. Manual inspection required."
+   If status has not changed from before the subagent ran, stop with message:
+   > "Tracking file status unchanged after buildit-feature-build — possible subagent failure. Manual inspection required."
 
    If status ≠ `to-validate`: stop with message:
 

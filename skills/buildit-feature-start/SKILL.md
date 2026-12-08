@@ -98,9 +98,13 @@ to-build
 
 ## Progress
 [empty at start]
+
+## Files
 ~~~
 
 **`## Branch` contract** — the value is the line below the `## Branch` heading: a bare branch name without backticks (e.g. `feature/2026-11-24-my-widget`). Start writes it once, here, from `BRANCH`; it is never rewritten by other phases. Readers: step 5 below (Merge readiness row key) and `buildit-feature-ship` (row removal, overlap self-skip). In worktree mode the project root is usually on another branch, so readers must use `## Branch`, never `git branch --show-current` in the project root.
+
+**`## Files` contract** — the feature manifest: repo-relative paths, one per line as `- <path>`, appended by `buildit-feature-build` (step 5) and `buildit-feature-validate` (5a), read by the **Staging guard criteria** in both skills. Start leaves it empty.
 
 ### 4. Self-critic of the plan
 

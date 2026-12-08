@@ -11,7 +11,7 @@ Project guidelines are shared across agents in `.buildit/guidelines/`:
 - Development loop: plan → self-critic → failing tests → execute → review → acceptance → commit
 - Tracking files in `.scratch/` — format: `DD-MM-YYYY-feature-name.md`
 - Status in each tracking file: to-build → building → to-validate → validating → to-ship (to-fix on NO-GO, loops back to building)
-- Before setting status to `to-validate`, stage every file created or modified during the build (outside `.scratch/`) by explicit path, and confirm with `git status --porcelain` that no relevant untracked or unstaged file remains — the validate staging guard returns NO-GO otherwise.
+- Before setting status to `to-validate`, record every path created, modified, deleted or renamed during the build in the tracking file's `## Files` section (outside `.scratch/`), stage those paths by explicit path, and check `git status --porcelain` with the Staging guard criteria — only a listed path left untracked or unstaged blocks validation; other local changes are warnings.
 
 ## Parallel coordination
 - `shared-context.md` structured in 4 sections (API & Contracts, Constraints, Decisions & Conventions, Merge readiness)

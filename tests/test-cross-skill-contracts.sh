@@ -80,6 +80,17 @@ check_named_block '**Tracking file discovery rule**' "$BUILD" "$BUILD" "$VALIDAT
 check_named_block '**Plan task lookup rule**' "$RUN" "$RUN" "$S/buildit-feature-discover/SKILL.md"
 check_named_block '**Plan line match rule**' "$RUN" "$RUN" "$S/buildit-feature-discover/SKILL.md"
 in_text "AT-6: Plan line match rule anchors the task name with a trailing space" "$(named_block "$RUN" '**Plan line match rule**')" '`task-auth` must not match `task-auth-oauth`'
+# Staging guard criteria: shared by build step 5 (hand-over check) and validate 2a (guard).
+SGC='**Staging guard criteria**'
+check_named_block "$SGC" "$VALIDATE" "$BUILD" "$VALIDATE"
+in_text "AT-6: $SGC lives in build step 5" "$(section "$BUILD" '### 5. ')" "$SGC"
+in_text "AT-6: $SGC lives in validate step 2a" "$(section "$VALIDATE" '### 2a.')" "$SGC"
+SGC_TEXT=$(named_block "$VALIDATE" "$SGC" | normalize)
+for w in 'status --porcelain' '`## Files`' '`??`' 'second status column non-blank' '` D`' '`.scratch/`' \
+         'will be committed with the feature' 'possibly forgotten feature file' '**Blocking**' '**Warning**' 'Warnings never block'; do
+  in_text "AT-6: $SGC mentions $w" "$SGC_TEXT" "$w"
+done
+before_in "AT-6: $SGC states the blocking case before the warnings" "$(named_block "$VALIDATE" "$SGC")" '**Blocking**' '**Warning**'
 
 # Config value rule: an inline rule, restated (whitespace-normalised) by every consumer.
 CVR='read only within that heading (stop at the next heading); a line starting with `#` is never a value'
@@ -155,7 +166,7 @@ done
 TPL=$(fenced_block "$START" '# [feature-name]')
 TEMPLATE_HEADINGS=$(grep -E '^## ' <<<"$TPL" | sed 's/^## //')
 TRACKING_HEADINGS=$(printf '%s\nProblems to fix\nLast error\n' "$TEMPLATE_HEADINGS")
-same "AT-4: start template headings" "$(tr '\n' '|' <<<"$TEMPLATE_HEADINGS")" 'Status|Branch|Worktree path|Goal|Acceptance Tests|Plan|Progress|'
+same "AT-4: start template headings" "$(tr '\n' '|' <<<"$TEMPLATE_HEADINGS")" 'Status|Branch|Worktree path|Goal|Acceptance Tests|Plan|Progress|Files|'
 for f in "$BOOTSTRAP" "$TEAM"; do
   LIST=$(grep -m1 '^Tracking file sections:' "$f" | sed 's/^Tracking file sections: //; s/ · /\n/g')
   same "AT-4: tracking file section list in $f matches start's template + Problems to fix + Last error" "$LIST" "$TRACKING_HEADINGS"
@@ -232,13 +243,13 @@ for f in "$BUILD" "$VALIDATE" "$SHIP" "$RUN"; do
   require_absent "AT-7: $f never writes ## Branch" "$f" '([Ww]rite|[Uu]pdate|[Rr]ewrite|[Aa]dd)s? (the |a )?`## Branch`'
 done
 
-# ## Last error: each writer skill (build, validate, ship) defines its Deliberate stop
+# ## Last error: each writer skill (validate, ship) defines its Deliberate stop
 # procedure once — the only place that states the write instruction — and every stop
 # references it with its reason. No phase clears a stale line: feature-run is the only clearer.
 PROC_HEAD='**Deliberate stop procedure**'
 WRITE_INSTR='`## Last error` section to the tracking file with the single line'
 REPLACE='replacing any existing `## Last error` section'
-for f in "$BUILD" "$VALIDATE" "$SHIP"; do
+for f in "$VALIDATE" "$SHIP"; do
   sk=$(basename "$(dirname "$f")")
   same "AT-7: $sk defines the Deliberate stop procedure once" "$(count_outside_fences "$f" "$PROC_HEAD")" 1
   PROC=$(named_block "$f" "$PROC_HEAD" | normalize)
@@ -250,7 +261,7 @@ for f in "$BUILD" "$VALIDATE" "$SHIP"; do
   require_absent "AT-7: $sk no longer clears a stale ## Last error" "$f" 'If the tracking file has a `## Last error` section, remove it|describes a previous run'
 done
 for f in "$S"/buildit-feature-*/SKILL.md; do
-  case "$f" in "$BUILD"|"$VALIDATE"|"$SHIP") continue ;; esac
+  case "$f" in "$VALIDATE"|"$SHIP") continue ;; esac
   require_absent "AT-7: $f is not a Last error writer" "$f" "$PROC_HEAD"
 done
 # stop_ref LABEL TEXT REASON — the stop applies the procedure with its reason.
@@ -264,12 +275,9 @@ before_in "AT-7: validate's status guard runs before setting validating" "$V1" '
 V2C=$(section "$VALIDATE" '### 2c.' | normalize)
 stop_ref "AT-7: validate base-branch stop" "$V2C" 'base branch <base-branch> not found locally'
 in_text "AT-7: validate base-branch stop restores to-validate" "$V2C" 'restore the status to `to-validate`'
-# Build: the unrelated-files stop restores the entry status recorded in step 1.
-in_text "AT-7: build step 1 records the entry status" "$B1" '**entry status**'
-B52=$(normalize <<<"$B5")
-in_text "AT-7: build step 5 restores the entry status" "$B52" 'restore the entry status recorded in step 1'
-stop_ref "AT-7: build unrelated-files stop" "$B52" 'unrelated files block validation — <paths>'
-absent_in_text "AT-7: build step 5 no longer leaves the status at building" "$B52" 'leave the status at `building`'
+# Build: no deliberate stop left — no entry status to restore, no Last error written.
+absent_in_text "AT-7: build step 1 no longer records an entry status" "$B1" 'entry status'
+absent_in_text "AT-7: build step 5 writes no Last error" "$B5" 'Last error|Deliberate stop'
 # Ship: every stop after selection uses the procedure; no SHIP BLOCKED signal anywhere.
 SH0N=$(normalize <<<"$SH0")
 SH1=$(section "$SHIP" '### 1. ' | normalize)
@@ -281,11 +289,10 @@ for f in "$S"/*/SKILL.md README.md "$TEAM" "$BOOTSTRAP"; do
   require_absent "AT-7: no SHIP BLOCKED signal in $f" "$f" 'SHIP BLOCKED'
 done
 require_absent "AT-7: ship has no guidelines migration note" "$SHIP" 'Migration note|migration required'
-# Run: reports build's and validate's Last error; recovery points at the phase, never at run.
+# Run: reports validate's Last error (build never writes one); recovery points at the phase, never at run.
 R53=$(section "$RUN" '3. **Check status after build**' '4. **Subagent: buildit-feature-validate**')
-in_text "AT-7: run step 5.3 reports build's ## Last error" "$R53" 'If the tracking file has a `## Last error` section, build stopped deliberately — stop and report its content'
-in_text "AT-7: run step 5.3 recovery runs build" "$R53" 'Fix it, then run `/buildit-feature-build [feature-name]`.'
-before_in "AT-7: run 5.3 checks Last error before the subagent-failure message" "$R53" '`## Last error` section, build stopped deliberately' 'possible subagent failure'
+absent_in_text "AT-7: run 5.3 no longer reports a build Last error" "$R53" 'build stopped deliberately|Last error'
+in_text "AT-7: run 5.3 reports an unchanged status as a possible subagent failure" "$R53" 'Tracking file status unchanged after buildit-feature-build — possible subagent failure'
 R55=$(section "$RUN" '5. **Check status after validate**' '### 6.')
 in_text "AT-7: run step 5.5 reports validate's ## Last error" "$R55" 'If the tracking file has a `## Last error` section, validate stopped deliberately — stop and report its content'
 in_text "AT-7: run step 5.5 recovery runs validate" "$R55" 'Fix it, then run `/buildit-feature-validate [feature-name]`.'
@@ -303,12 +310,12 @@ done
 # Docs: the contract text lists every writer, the replace rule and feature-run as the only clearer.
 TP_TPL_LE=$(grep -F -- 'Last error: ' "$BOOTSTRAP" || true); TEAM_LE=$(grep -F -- 'Last error: ' "$TEAM" || true)
 for doc in TP_TPL_LE TEAM_LE; do
-  for w in build validate ship feature-run replaces 'Clearer: feature-run only'; do in_text "AT-7: $doc Last error text mentions $w" "${!doc}" "$w"; done
-  for gone in 'when they start' 'ship step 0' 'migration note' 'prerequisite'; do absent_in_text "AT-7: $doc Last error text drops '$gone'" "${!doc}" "$gone"; done
+  for w in validate ship feature-run replaces 'Clearer: feature-run only'; do in_text "AT-7: $doc Last error text mentions $w" "${!doc}" "$w"; done
+  for gone in 'when they start' 'ship step 0' 'migration note' 'prerequisite' 'unrelated-files' 'writers: build'; do absent_in_text "AT-7: $doc Last error text drops '$gone'" "${!doc}" "$gone"; done
 done
 same "AT-7: bootstrap template Last error line matches team-practices" "$TP_TPL_LE" "$TEAM_LE"
 README_TBL=$(section README.md '**Status lifecycle:**' '---')
-in_text_re "AT-7: README lifecycle has build's deliberate stop" "$README_TBL" 'buildit-feature-build` deliberate stop.*`## Last error`'
+absent_in_text "AT-7: README lifecycle has no build deliberate stop" "$README_TBL" 'buildit-feature-build` deliberate stop|unrelated files block validation'
 in_text_re "AT-7: README lifecycle has validate's status guard" "$README_TBL" 'buildit-feature-validate` status guard.*`## Last error`'
 SHIP_ROW=$(grep -F -- 'buildit-feature-ship` deliberate stop' <<<"$README_TBL" || true)
 in_text "AT-7: README lifecycle ship row records ## Last error" "$SHIP_ROW" '`## Last error`'
@@ -317,6 +324,16 @@ absent_in_text "AT-7: README lifecycle ship row has no migration note" "$SHIP_RO
 R6=$(section "$RUN" '### 6. ')
 VERIFY=$(section "$RUN" '**Verify ship before closing the task**' '**Update plan task on completion**')
 in_text "AT-7: run step 6 failure reports ship's ## Last error" "$VERIFY" '`## Last error` line of the tracking file'
+
+# Feature-scoped staging guard: the superseded repo-wide wording is gone everywhere.
+for f in "$S"/*/SKILL.md README.md .buildit/guidelines/*.md .claude/CLAUDE.md; do
+  require_absent "AT-SG: no unrelated-files stop in $f" "$f" 'unrelated files block validation'
+  if grep -qiE -- 'any untracked or unstaged file outside|no relevant untracked or unstaged file' "$f"; then
+    fail "AT-SG: superseded staging guard wording in $f"
+  else
+    ok "AT-SG: no superseded staging guard wording in $f"
+  fi
+done
 
 # Ship's discovery stop as a subagent: no file selected, so nothing is written; run's failed checks report it.
 SH_RULE_END=$(( $(line_of <(echo "$SH0") '**Tracking file discovery rule**') + $(named_block "$SHIP" '**Tracking file discovery rule**' | wc -l) ))
