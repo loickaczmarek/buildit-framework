@@ -83,7 +83,21 @@ require_regex "AT-BASE-4: defaults to main" "$SKILL" 'defaults? to `main`|falls?
 
 # --- Staging guard (AT-STAGE-*) ---
 require_text "AT-STAGE-1: staging guard runs git status --porcelain" "$SKILL" 'status --porcelain'
-require_regex "AT-STAGE-2: NO-GO listing unstaged/untracked files" "$SKILL" 'NO-GO.*(list|listing).*(untracked|unstaged)|(untracked|unstaged).*NO-GO.*(list|listing)'
+G2A=$(section "$SKILL" '### 2a.' | normalize)
+in_text "AT-STAGE-2: guard applies the Staging guard criteria" "$G2A" '**Staging guard criteria**'
+in_text "AT-STAGE-2: NO-GO on blocking entries only" "$G2A" 'NO-GO only on **Blocking** entries'
+in_text "AT-STAGE-2: NO-GO when ## Files is missing or empty" "$G2A" 'If the tracking file has no `## Files` section, or it lists no path'
+in_text "AT-STAGE-2: missing ## Files reason" "$G2A" 'run build: no feature files recorded'
+in_text "AT-STAGE-2: warnings do not affect the verdict" "$G2A" 'do not affect the verdict'
+in_text "AT-STAGE-2: warnings go to the report's Warnings part" "$G2A" '`Warnings` part of the validation report'
+in_text "AT-STAGE-2: no-worktree note on the test suite" "$G2A" 'the test suite ran on the working tree'
+in_text "AT-STAGE-2: no-worktree note suggests worktree mode" "$G2A" 'consider worktree mode'
+before_in "AT-STAGE-2: missing ## Files is checked before the criteria" "$(section "$SKILL" '### 2a.')" 'run build: no feature files recorded' '**Staging guard criteria**'
+in_text "AT-STAGE-4: validation report defines the Warnings part" "$(section "$SKILL" '## Validation report' | normalize)" 'warnings never change the verdict'
+WREF='[Warnings part — see "Validation report"]'
+in_text "AT-STAGE-4: GO message includes the Warnings part" "$(section "$SKILL" '## If GO + PASS overall')" "$WREF"
+in_text "AT-STAGE-4: NO-GO message includes the Warnings part" "$(section "$SKILL" '## End of skill (NO-GO / FAIL)')" "$WREF"
+in_text "AT-STAGE-5: 5a appends staged files to ## Files" "$(section "$SKILL" '### 5a.' | normalize)" 'append each staged file to `## Files`'
 GUARD_LINE=$(grep -nF -- 'status --porcelain' "$SKILL" | head -1 | cut -d: -f1 || true)
 DIFF_LINE=$(grep -nF -- 'git diff --cached --merge-base' "$SKILL" | head -1 | cut -d: -f1 || true)
 if [[ -n "$GUARD_LINE" && -n "$DIFF_LINE" && "$GUARD_LINE" -lt "$DIFF_LINE" ]]; then

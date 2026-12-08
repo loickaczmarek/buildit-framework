@@ -90,7 +90,7 @@ done
 # --- Audit 24-11-2026 #23: README statements paired with the current skills -------
 RUN_SKILL="skills/buildit-feature-run/SKILL.md"
 TRACKING=$(section "$README" '## Tracking file structure' '## ')
-for h in '## Branch' '## Last error'; do
+for h in '## Branch' '## Files' '## Last error'; do
   in_text "AT-R12: tracking file structure shows $h" "$TRACKING" "$h"
 done
 absent_in_text "AT-R12: Problems to fix is not cleared at the start of the next cycle" "$TRACKING" 'cleared at the start of the next cycle'
@@ -127,6 +127,17 @@ in_text "AT-FU-5: README discover section treats a missing shared-context.md as 
 LE_TPL=$(grep -F -- '[optional — one line written by a phase that stops deliberately' <<<"$TRACKING" || true)
 in_text "AT-R12b: Last error is cleared only by feature-run" "$LE_TPL" 'cleared only by `buildit-feature-run` before each phase'
 absent_in_text "AT-R12b: Last error is no longer cleared by phases" "$LE_TPL" 'when build or validate starts|ship step 0'
+in_text "AT-R12b: Last error writers are validate and ship" "$LE_TPL" '(validate, ship)'
+absent_in_text "AT-R12b: build is no longer a Last error writer" "$LE_TPL" '\(build, '
+# Feature-scoped staging guard (AT-RSG-*)
+BUILD_R=$(section "$README" '### `buildit-feature-build`' '---' | normalize)
+in_text "AT-RSG-1: build step 6 records paths in ## Files" "$BUILD_R" 'Records every path created, modified, deleted or renamed in `## Files`'
+in_text "AT-RSG-1: build fix mode also records and stages" "$BUILD_R" 'same staging step as TDD mode'
+VAL_N=$(normalize <<<"$VALIDATE")
+in_text "AT-RSG-2: validate guard is scoped to ## Files" "$VAL_N" 'a path listed in `## Files` that is untracked or has unstaged changes'
+in_text "AT-RSG-2: validate guard NO-GOs on a missing or empty ## Files" "$VAL_N" 'missing or empty `## Files`'
+in_text "AT-RSG-2: validate guard reports Warnings" "$VAL_N" '`Warnings`'
+in_text "AT-RSG-2: validate 5a appends to ## Files" "$VAL_N" 'appends each one to `## Files`'
 
 BOOT=$(section "$README" '### `buildit-project-bootstrap`' '---')
 in_text "AT-R15: bootstrap section documents base branch detection (4f)" "$BOOT" 'origin/HEAD'

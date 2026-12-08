@@ -23,6 +23,12 @@ require_regex "AT-4: self-critic step present" "$SKILL" '(self-critic|self.criti
 # AT-5: Tracking file name format uses DD-MM-YYYY
 require_regex "AT-5: tracking file uses DD-MM-YYYY format" "$SKILL" 'DD-MM-YYYY'
 
+# AT-FILES: template ends with an empty ## Files section after ## Progress
+START_TPL=$(fenced_block "$SKILL" '# [feature-name]')
+same "AT-FILES: ## Files is the last template heading" "$(grep -E '^## ' <<<"$START_TPL" | tail -2 | tr '\n' '|')" '## Progress|## Files|'
+same "AT-FILES: ## Files has an empty body" "$(sed -n '/^## Files$/,$p' <<<"$START_TPL" | tail -n +2 | tr -d '[:space:]')" ''
+in_text "AT-FILES: step 3 documents the ## Files contract" "$(section "$SKILL" '### 3. ')" '**`## Files` contract**'
+
 # AT-6: absent shared-context.md is created from the 4-section template — no stop
 PRE=$(section "$SKILL" '### 0. Ensure shared-context.md exists')
 in_text "AT-6: step 0 creates shared-context.md from the template when absent" "$(normalize <<<"$PRE")" 'If `.scratch/shared-context.md` does not exist, create it from the template below'

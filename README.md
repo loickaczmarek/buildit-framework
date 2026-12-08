@@ -129,11 +129,14 @@ to-build | building | to-validate | validating | to-fix | to-ship
 ## Progress
 [session notes, decisions]
 
+## Files
+[feature manifest — paths appended by build and validate 5a; read by the staging guard]
+
 ## Problems to fix
 [filled by feature-validate on NO-GO/FAIL — cleared by `buildit-feature-build` when it sets `to-validate`]
 
 ## Last error
-[optional — one line written by a phase that stops deliberately (build, validate, ship), replacing any previous one; cleared only by `buildit-feature-run` before each phase (a standalone phase run may leave a stale line); reported by feature-run]
+[optional — one line written by a phase that stops deliberately (validate, ship), replacing any previous one; cleared only by `buildit-feature-run` before each phase (a standalone phase run may leave a stale line); reported by feature-run]
 ```
 
 **Status lifecycle:**
@@ -142,7 +145,6 @@ to-build | building | to-validate | validating | to-fix | to-ship
 |-------|-----------|
 | `buildit-feature-start` (end) | → `to-build` |
 | `buildit-feature-build` (start) | `to-build` or `to-fix` → `building` |
-| `buildit-feature-build` deliberate stop (unrelated files block validation) | `building` → entry status (`to-build` or `to-fix`), reason in `## Last error` |
 | `buildit-feature-build` (end) | → `to-validate` |
 | `buildit-feature-validate` status guard (status is not `to-validate`) | status unchanged, reason in `## Last error` |
 | `buildit-feature-validate` (start) | → `validating` |
@@ -489,12 +491,13 @@ Automatically detects the mode based on the tracking file status. At the end of 
 3. Writes tests — they must fail for the right reasons
 4. Implements to make the tests pass, re-runs after each significant file
 5. Craft-principles self-review (DRY, KISS, YAGNI — see `.buildit/guidelines/craft-principles.md`)
-6. Stages every created/modified file (explicit paths, `.scratch/` excluded) and checks `git status --porcelain` before transitioning to `to-validate` — matching validate's staging guard
+6. Records every path created, modified, deleted or renamed in `## Files` (both paths of a rename, `.scratch/` excluded, deduplicated), stages those paths explicitly and checks `git status --porcelain` with the staging guard criteria before transitioning to `to-validate` — only a listed path left untracked or unstaged must be fixed; other local changes are listed as warnings in the end message
 
 **Fix mode** (status `to-fix`, "Problems to fix" section present):
 1. Reads the list of problems documented by `buildit-feature-validate`
 2. Fixes targeted at the listed problems
 3. Re-runs tests after each modification — no restructuring beyond what is necessary
+4. Records and stages its paths in `## Files` — same staging step as TDD mode
 
 **Ends with:** instruction to close the session and run `/buildit-feature-validate [feature-name]`.
 
@@ -513,7 +516,7 @@ Automatically detects the mode based on the tracking file status. At the end of 
 
 **What it does:**
 
-**Staging guard** — first, runs `git status --porcelain`; any untracked or unstaged file outside `.scratch/` is an immediate NO-GO listing those files (tests, review and acceptance are skipped), because code that isn't staged hasn't been reviewed.
+**Staging guard** — first, checks the feature manifest: a missing or empty `## Files` is an immediate NO-GO ("run build: no feature files recorded"). Then runs `git status --porcelain`: a path listed in `## Files` that is untracked or has unstaged changes is an immediate NO-GO listing those files (tests, review and acceptance are skipped), because feature code that isn't staged hasn't been reviewed. Everything else — local changes outside `## Files`, staged paths outside `## Files` ("will be committed with the feature"), untracked files named in the staged diff ("possibly forgotten feature file") — goes to the `Warnings` part of the validation report without changing the verdict. Without a worktree, out-of-feature changes add a warning that the tests ran on the working tree, suggesting worktree mode. `.scratch/` is always ignored.
 
 **Test suite** — runs the project's tests before the review using a two-tier detection: first reads the configured command from `.buildit/config.md` (set by bootstrap); if absent, falls back to ecosystem marker heuristic (same 6 ecosystems as bootstrap). If no test runner is detected, warns and proceeds. A test failure skips review and acceptance and goes through the same NO-GO path below.
 
@@ -537,7 +540,7 @@ Automatically detects the mode based on the tracking file status. At the end of 
 - Instruction: close the session and run `/buildit-feature-ship [feature-name]`
 
 **If NO-GO or FAIL (in the same session, before closing):**
-1. Launches a subagent with the structured issue list and current guideline files — the subagent returns the rules to add, the main agent applies them (inside the worktree in worktree mode) and stages each touched file, so the next cycle's staging guard does not NO-GO on them
+1. Launches a subagent with the structured issue list and current guideline files — the subagent returns the rules to add, the main agent applies them (inside the worktree in worktree mode), stages each touched file and appends each one to `## Files`, so the next cycle's staging guard tracks them and they reach the feature commit
 2. Status → `to-fix`, writes the "Problems to fix" section with precise locations
 3. Counts build/fix cycles (`### NO-GO cycle` entries in "Progress") — warns if 3rd cycle or more (risk of contextual noise)
 4. Instruction: close the session and re-run `/buildit-feature-build [feature-name]`

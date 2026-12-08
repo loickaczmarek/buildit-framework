@@ -74,6 +74,9 @@ fi
 # --- Staging contract (AT-SC-*) ---
 RULES_TPL=$(section_body "$SKILL" '`<rules-file>`:' '`<guidelines-dir>/team-practices.md`:')
 in_text_re "AT-SC-2: rules-file template contains the staging rule" "$RULES_TPL" 'to-validate.*stage.*git status|stage.*git status.*to-validate'
+in_text "AT-SC-2: rules-file staging rule is feature-scoped" "$RULES_TPL" '## Files'
+absent_in_text "AT-SC-2: rules-file template drops the repo-wide staging rule" "$RULES_TPL" 'no relevant untracked or unstaged file remain'
+in_text "AT-FILES: team-practices template documents the Files manifest" "$(grep -F -- 'Files: ' "$SKILL" || true)" '`## Files`'
 
 # --- Bootstrap templates audit 24-11-2026 (AT-TB-*) ---
 README="README.md"
@@ -96,7 +99,7 @@ in_text "AT-TB-2: team-practices template has the Craft principles dimension" "$
 # The template body is fenced: unwrap it with fenced_block, then scope the list with section_body.
 DIMS=$(section_body <(fenced_block "$SKILL" '# Team Practices') 'Mandatory evaluation dimensions:' | grep -c '^- ' || true)
 if [[ "$DIMS" -eq 6 ]]; then ok "AT-TB-2: 6 review dimensions"; else fail "AT-TB-2: expected 6 review dimensions, found $DIMS"; fi
-in_text "AT-TB-2: full tracking-file section list" "$TP_TPL" 'Tracking file sections: Status · Branch · Worktree path · Goal · Acceptance Tests · Plan · Progress · Problems to fix · Last error'
+in_text "AT-TB-2: full tracking-file section list" "$TP_TPL" 'Tracking file sections: Status · Branch · Worktree path · Goal · Acceptance Tests · Plan · Progress · Files · Problems to fix · Last error'
 
 # AT-TB-3: anchored cd patterns, honest security note, one worktree permission string
 for f in "$SKILL" "$README"; do

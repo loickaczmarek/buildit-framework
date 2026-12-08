@@ -12,15 +12,6 @@ Implements the feature (TDD mode) or fixes issues identified by feature-validate
 - First implementation: after `buildit-feature-start` and creation of the isolated worktree
 - Fix: after `buildit-feature-validate` returned NO-GO or FAIL and documented the issues in `.scratch/`
 
-## Deliberate stops
-
-**Deliberate stop procedure**
-1. Write a `## Last error` section to the tracking file with the single line `buildit-feature-build: <reason>`, replacing any existing `## Last error` section.
-2. Set the status the stop specifies; when it specifies none, leave the status unchanged.
-3. Stop with the stop's message.
-
-Each stop below gives only its reason, its status and its message. A stale `## Last error` is never cleared here: `buildit-feature-run` clears it before launching each phase.
-
 ## Steps
 
 ### 0. Path shorthand
@@ -43,7 +34,7 @@ Then detect the mode:
 - Presence of a "Problems to fix" section → **fix mode**
 - Absence of this section → **normal TDD mode**
 
-Then record the current status as the **entry status** (`to-build`, `to-fix`, or the status you were confirmed to continue from) and set the status to `building` in that file.
+Then set the status to `building` in that file.
 
 **Working directory:** `.scratch/` and `.buildit/config.md` are always read and written in the project root, even in worktree mode. Read `## Worktree path` from the tracking file: if it is not `none`, edit code files inside the worktree and run every git command on feature code (`add`, `status`, `diff`) with `git -C <worktree-path>` — each worktree has its own index, so staged work is only visible there. Run the test command with the worktree as working directory (`cd <worktree-path> && <test command>`) — the project root holds base-branch code, so tests run there never see this feature's changes.
 
@@ -114,18 +105,28 @@ If yes, document in `.scratch/shared-context.md` section "Decisions & Convention
 
 If no, move to the next step without modifying `shared-context.md`.
 
-### 5. Stage the work and update the tracking file
+### 5. Record, stage and update the tracking file
 
-`buildit-feature-validate` starts with a staging guard that returns NO-GO on any untracked or unstaged file outside `.scratch/`. Hand over staged work:
+`buildit-feature-validate` starts with a staging guard scoped to the feature manifest, the `## Files` section of the tracking file: it returns NO-GO only when a listed path is untracked or unstaged, or when `## Files` is missing or empty. This step runs in TDD and fix mode alike.
 
-1. **Stage** every file created or modified during this build: `git [-C <worktree-path>] add <path>...` with explicit paths — never `git add -A` or `git add .`, which would sweep in unrelated files. Files under `.scratch/` are workflow state committed by ship; do not stage them here.
-2. **Check** with `git [-C <worktree-path>] status --porcelain`, ignoring paths under `.scratch/`: no line may be untracked (`??`) or have unstaged changes (second status column non-blank) — the same criteria as validate's guard. Stage any remaining entry that belongs to the feature. If an entry is unrelated to the feature, do not stage it: apply the Deliberate stop procedure with reason `unrelated files block validation — <paths>` (status: restore the entry status recorded in step 1) and the message:
-   > "Unrelated untracked or unstaged files block validation: [paths]. Stage, ignore, or remove them, then re-run `/buildit-feature-build [feature-name]`."
-3. Set the status to `to-validate` and clear the "Problems to fix" section if it existed.
+**Staging guard criteria**
+Run `git [-C <worktree-path>] status --porcelain` and compare each path with the `## Files` list of the tracking file (for a rename line `R  old -> new`, consider both paths). Paths under `.scratch/` are workflow state and always ignored.
+- **Blocking** — a `## Files` path that is untracked (`??`) or has unstaged changes (second status column non-blank, e.g. ` M`, `MM`, ` D`).
+- **Warning** — an untracked or unstaged path outside `## Files`: local work outside the feature, never staged.
+- **Warning** — a staged path outside `## Files`: "will be committed with the feature".
+- **Warning** — an untracked path whose path or basename appears in the staged diff (`git [-C <worktree-path>] diff --cached`): "possibly forgotten feature file".
+Warnings never block.
+
+1. **Record** — append to `## Files` every repo-relative path created, modified, deleted or renamed during this cycle: for a rename, both the old and the new path; skip paths under `.scratch/` (workflow state committed by ship); skip paths already listed. One `- <path>` line each. If the tracking file has no `## Files` section (created before this contract), create the section after `## Progress`.
+2. **Stage** each `## Files` path by explicit path: `git [-C <worktree-path>] add -- <path>...` (on a deleted tracked path this stages the deletion) — never `git add -A` or `git add .`, which would sweep in unrelated files.
+3. **Check** against the criteria above and stage any listed path still flagged **Blocking**. Keep the warnings for the end message; do not stage paths outside `## Files` to silence them.
+4. Set the status to `to-validate` and clear the "Problems to fix" section if it existed.
 
 ## End of skill
 
 > "Implementation complete, tests passing. Status set to `to-validate`.
 > Close this session and run `/buildit-feature-validate [feature-name]`."
+
+> If the staging check produced warnings, list them: "Warnings: [path — reason]…" — they never block validation.
 
 > If a new practice was documented in `shared-context.md`: "Note: I added an entry in 'Decisions & Conventions' — it will be migrated into the guidelines at ship time."

@@ -44,9 +44,11 @@ in_text "AT-9: capture step creates it from start's template before writing" "$(
 # --- Worktree working directory (AT-WT-*) ---
 require_text "AT-WT-1: git commands target the worktree" "$SKILL" 'git -C <worktree-path>'
 
-# --- Last error: build only writes it, through its Deliberate stop procedure ---
+# --- Last error: build never writes it (no deliberate stop) ---
 absent_in_text "AT-LE-1: step 1 no longer clears a stale ## Last error" "$(section "$SKILL" '### 1. ')" 'Last error'
-in_text "AT-LE-2: unrelated-files stop references the procedure" "$(section "$SKILL" '### 5. ' | normalize)" 'apply the Deliberate stop procedure with reason `unrelated files block validation — <paths>`'
+require_absent "AT-LE-2: no Deliberate stop procedure" "$SKILL" '^\*\*Deliberate stop procedure\*\*$'
+require_absent "AT-LE-2: no Deliberate stops section" "$SKILL" '^## Deliberate stops'
+absent_in_text "AT-LE-2: step 5 writes no Last error" "$(section "$SKILL" '### 5. ')" 'Last error'
 require_regex "AT-WT-2: .scratch/ and config.md are read from the project root" "$SKILL" '`\.scratch/` and `\.buildit/config\.md`.*project root'
 
 # --- Worktree working directory (AT-WD-*) ---
@@ -71,6 +73,17 @@ if [[ -n "$ADD_L" && -n "$POR_L" && -n "$TOV_L" && "$ADD_L" -lt "$TOV_L" && "$PO
 else
   fail "AT-SC-1: staging and porcelain check must precede setting to-validate"
 fi
+
+# --- Feature manifest ## Files (AT-FILES-*) ---
+STEP5N=$(normalize <<<"$STEP5")
+for w in 'append to `## Files`' 'created, modified, deleted or renamed' 'both the old and the new path' \
+         'skip paths under `.scratch/`' 'skip paths already listed' 'create the section' 'TDD and fix mode' \
+         '**Staging guard criteria**' 'never `git add -A` or `git add .`'; do
+  in_text "AT-FILES-1: step 5 says '$w'" "$STEP5N" "$w"
+done
+in_text "AT-FILES-2: step 5 stages the ## Files paths by explicit path" "$STEP5N" 'Stage** each `## Files` path by explicit path: `git [-C <worktree-path>] add --'
+before_in "AT-FILES-2: ## Files is recorded before staging" "$STEP5" 'append to `## Files`' 'git [-C <worktree-path>] add'
+in_text "AT-FILES-3: end message lists staging warnings" "$(section "$SKILL" '## End of skill')" 'Warnings'
 
 # --- <guidelines-dir> definition (AT-GD-*) ---
 GD_L=$(grep -nE -- '`<guidelines-dir>` *=' "$SKILL" | head -1 | cut -d: -f1 || true)

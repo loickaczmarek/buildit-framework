@@ -60,9 +60,21 @@ Read `.scratch/shared-context.md` section "Constraints discovered": are there do
 
 ### 2a. Staging guard
 
-Run `git [-C <worktree-path>] status --porcelain`. Ignore paths under `.scratch/` (the tracking file is workflow state, modified by this skill and committed by ship; `shared-context.md` is gitignored local state, never committed). Files updated by step 5a in a previous cycle were staged by 5a, so they pass the guard. Flag every remaining line that is untracked (`??`) or has unstaged changes (second status column non-blank, e.g. ` M`, `MM`, ` D`); staged-only entries (`M `, `A `, `R `, `D `) are fine.
+If the tracking file has no `## Files` section, or it lists no path (no line starting with `- `; blank lines and comments ignored), the verdict is **NO-GO** with the blocking issue `run build: no feature files recorded` — `buildit-feature-build` step 5 creates and fills it. Skip the test suite, the review and the acceptance phase and go directly to "If NO-GO or FAIL".
 
-If any file is flagged, the verdict is **NO-GO**, listing each untracked or unstaged file as a blocking issue: code that isn't staged hasn't been reviewed. Skip the test suite, the review and the acceptance phase (none of them is evaluated) and go directly to "If NO-GO or FAIL" — the "Problems to fix" entry lists the files and instructs to stage them.
+Otherwise apply the criteria below. They ignore `.scratch/`: the tracking file is workflow state, modified by this skill and committed by ship; `shared-context.md` is gitignored local state, never committed. Files updated by step 5a in a previous cycle were staged and listed in `## Files` by 5a, so they pass the guard.
+
+**Staging guard criteria**
+Run `git [-C <worktree-path>] status --porcelain` and compare each path with the `## Files` list of the tracking file (for a rename line `R  old -> new`, consider both paths). Paths under `.scratch/` are workflow state and always ignored.
+- **Blocking** — a `## Files` path that is untracked (`??`) or has unstaged changes (second status column non-blank, e.g. ` M`, `MM`, ` D`).
+- **Warning** — an untracked or unstaged path outside `## Files`: local work outside the feature, never staged.
+- **Warning** — a staged path outside `## Files`: "will be committed with the feature".
+- **Warning** — an untracked path whose path or basename appears in the staged diff (`git [-C <worktree-path>] diff --cached`): "possibly forgotten feature file".
+Warnings never block.
+
+The verdict is NO-GO only on **Blocking** entries: list each one as a blocking issue — feature code that isn't staged hasn't been reviewed. Skip the test suite, the review and the acceptance phase (none of them is evaluated) and go directly to "If NO-GO or FAIL" — the "Problems to fix" entry lists the files and instructs to stage them.
+
+Warnings do not affect the verdict: keep them for the `Warnings` part of the validation report. If `## Worktree path` is `none` and an untracked or unstaged path exists outside `## Files` (and outside `.scratch/`), add the warning: "the test suite ran on the working tree, so its result may depend on out-of-feature changes — consider worktree mode (`buildit-feature-start` with a worktree)".
 
 ### 2b. Run test suite
 
@@ -124,11 +136,16 @@ Conclude with **PASS overall** or **FAIL** with the list of unsatisfied criteria
 
 ---
 
+## Validation report
+
+The final message states the verdict and, when the staging guard produced any, a `Warnings` part listing each path with its reason; warnings never change the verdict.
+
 ## If GO + PASS overall
 
 Set the status to `to-ship`.
 
 > "Validation successful. Status set to `to-ship`.
+> [Warnings part — see "Validation report"]
 > Close this session and run `/buildit-feature-ship [feature-name]`."
 
 ---
@@ -168,7 +185,7 @@ Subagent instructions (the first line is the isolation preamble):
 > Current file contents:
 > [current file contents]"
 
-Apply the subagent's output to the files. Make these edits to `<rules-file>` and `<guidelines-dir>` inside the worktree in worktree mode, in the project root otherwise, then stage each touched file with `git [-C <worktree-path>] add <file>...` — unstaged, the next cycle's staging guard would NO-GO on them and the rules would never reach the feature commit.
+Apply the subagent's output to the files. Make these edits to `<rules-file>` and `<guidelines-dir>` inside the worktree in worktree mode, in the project root otherwise, then stage each touched file with `git [-C <worktree-path>] add <file>...` and append each staged file to `## Files` (skip paths already listed) — listed and staged, they pass the next cycle's staging guard and reach the feature commit.
 
 ### 5b. Document the problems
 
@@ -198,6 +215,7 @@ Add a new entry in the "Progress" section:
 ## End of skill (NO-GO / FAIL)
 
 > "Configurations updated. Problems recorded in `.scratch/`.
+> [Warnings part — see "Validation report"]
 > Close this session and re-run `/buildit-feature-build [feature-name]`."
 
 If N+1 >= 3 (i.e. this is the 3rd NO-GO or more), add:

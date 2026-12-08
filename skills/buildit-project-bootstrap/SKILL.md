@@ -337,7 +337,7 @@ Project guidelines are shared across agents in `.buildit/guidelines/`:
 - Development loop: plan → self-critic → failing tests → execute → review → acceptance → commit
 - Tracking files in .scratch/ — format: DD-MM-YYYY-feature-name.md
 - Status in each tracking file: to-build → building → to-validate → validating → to-ship (to-fix on NO-GO, loops back to building)
-- Before setting status to to-validate, stage every file created or modified during the build (outside .scratch/) and confirm with git status --porcelain that no relevant untracked or unstaged file remains — the validate staging guard returns NO-GO otherwise
+- Before setting status to to-validate, record every path created, modified, deleted or renamed during the build in the tracking file's ## Files section (outside .scratch/), stage those paths explicitly and check git status --porcelain with the Staging guard criteria — only a listed path left untracked or unstaged blocks validation; other local changes are warnings
 
 ## Parallel coordination
 - shared-context.md structured in 4 sections (API & Contracts, Constraints, Decisions & Conventions, Merge readiness)
@@ -382,10 +382,11 @@ The commit description explains the WHY, not the what.
 File name format: DD-MM-YYYY-feature-name.md
 Move to .scratch/done/ at the closing commit.
 
-Tracking file sections: Status · Branch · Worktree path · Goal · Acceptance Tests · Plan · Progress · Problems to fix · Last error
+Tracking file sections: Status · Branch · Worktree path · Goal · Acceptance Tests · Plan · Progress · Files · Problems to fix · Last error
 Status flow: to-build → building → to-validate → validating → to-ship (to-fix on NO-GO, loops back to building)
 Progress: one entry per NO-GO cycle, added by feature-validate; the cycle count is the number of `### NO-GO cycle` headings in Progress (other Progress entries are ignored)
-Last error: a phase that stops deliberately records the reason as one line in a `## Last error` section through its Deliberate stop procedure — writers: build (unrelated-files stop, which restores the entry status), validate (status guard, base branch not found), ship (missing `## Branch`, base branch not found, subagent block); each writer replaces any existing section. Clearer: feature-run only, before launching each phase (a standalone phase run may leave a stale line). feature-run reports it instead of "possible subagent failure".
+Files: the feature manifest — repo-relative paths, one `- <path>` line each, appended by build step 5 (every path created, modified, deleted or renamed in a cycle, `.scratch/` excluded) and validate 5a (the rules and guideline files it stages). The Staging guard criteria (build step 5, validate 2a) read it: only a listed path left untracked or unstaged blocks validation, other local changes are warnings; a missing or empty `## Files` is a NO-GO.
+Last error: a phase that stops deliberately records the reason as one line in a `## Last error` section through its Deliberate stop procedure — writers: validate (status guard, base branch not found), ship (missing `## Branch`, base branch not found, subagent block); each writer replaces any existing section. Clearer: feature-run only, before launching each phase (a standalone phase run may leave a stale line). feature-run reports it instead of "possible subagent failure".
 ~~~
 
 `<guidelines-dir>/language-framework.md` (fill Stack with collected information):
