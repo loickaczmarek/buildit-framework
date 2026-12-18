@@ -123,7 +123,7 @@ The library exposes: `ok`, `fail`, `require_file`, `require_text` (fixed string)
 
 New test files follow the naming pattern `tests/test-<skill-name>.sh`.
 
-**Offline installer tests.** `tests/test-install.sh` never calls the network: `install.sh` reads its sources from four environment variables (`BUILDIT_API_URL`, `BUILDIT_GIT_URL`, `BUILDIT_ARCHIVE_URL`, `BUILDIT_TTY`) whose defaults are the public GitHub endpoints, and the tests point them at a local git repository and `git archive` tarballs. They are test seams documented in the script header only, not user-facing options; any new installer behaviour is tested through them, never against github.com.
+**Offline installer tests.** `tests/test-node-installer.sh` runs `node --test tests/node-installer/*.test.js` and prints the `Results: N passed, M failed` line `tests/run-all.sh` requires. No test reaches the network: `src/source.js` and `src/project.js` read their sources from the environment variables `BUILDIT_API_URL`, `BUILDIT_GIT_URL`, `BUILDIT_ARCHIVE_URL` and `BUILDIT_TTY` (defaults: the public GitHub endpoints), and the tests point them at a local git repository, `git archive` tarballs and a loopback `http` server (`fetch` cannot read `file:` URLs, and production code gets no test-only branch). They are test seams documented in the source headers only, not user-facing options; any new installer behaviour is tested through them, never against github.com. The wrapper also asserts that the legacy shell installer stays removed.
 
 README-wide assertions (structure, Project configuration, Plan files, skill count, diagram alignment) live in `tests/test-readme.sh`; per-skill test files keep their existing checks on that skill's README section. When slicing a README section by heading, use the library's fence-aware `section` helper so `## ` headings inside fenced example blocks do not end the section.
 
@@ -171,9 +171,9 @@ The commit description explains the WHY, not the what.
 
 Rules: a published tag is never moved or deleted (fix forward with a new PATCH). Never pass `--prerelease` or `--draft`: the GitHub `releases/latest` endpoint skips both, which would break "latest release". There is no CHANGELOG file (the generated release notes are the changelog) and releases are not automated in CI.
 
-**Latest release.** "Latest release" is the release returned by GitHub `releases/latest` (`gh release view --json tagName`), whose tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. The installer's `git ls-remote --tags` fallback uses the same pattern; resolution mechanics live in `task-skills-installer`.
+**Latest release.** "Latest release" is the release returned by GitHub `releases/latest` (`gh release view --json tagName`), whose tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. The installer's `git ls-remote --tags` fallback uses the same pattern; resolution mechanics live in `src/source.js` (the installer CLI).
 
-**Installed version record.** A project that installed the framework records the installed version in `.buildit/installed-version`, a machine-written file rewritten whole, with two lines: `tag=<vX.Y.Z or none>` and `sha=<full 40-character commit sha>` (`tag=none` when installed from a branch or a sha). It is a separate file, not a `.buildit/config.md` heading, because `config.md` holds user-edited values and is rewritten by bootstrap. The installer writes it and reads it for "already up to date" and `--check`. This format is documented only here.
+**Installed version record.** A project that installed the framework records the installed version in `.buildit/installed-version`, a machine-written file rewritten whole, with two lines: `tag=<vX.Y.Z or none>` and `sha=<full 40-character commit sha>` (`tag=none` when installed from a branch or a sha). It is a separate file, not a `.buildit/config.md` heading, because `config.md` holds user-edited values and is rewritten by bootstrap. The installer writes it and reads it for "already up to date" and `status`. This format is documented only here.
 
 ## .scratch/
 

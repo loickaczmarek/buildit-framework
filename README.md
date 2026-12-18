@@ -4,22 +4,27 @@ A framework of 10 skills (9 user-facing + the internal `buildit-worktree`) that 
 
 ## Installation
 
-Install the skills into your project with `install.sh`, pinned to a release tag (use the tag shown on [the latest release](https://github.com/loickaczmarek/buildit-framework/releases/latest) page):
+Install the skills into your project with the `buildit` CLI, run through npx straight from GitHub (Node 18.3 or later and git are required; Node is only needed for the installer, not for the skills):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/loickaczmarek/buildit-framework/v0.1.0/install.sh | bash -s -- --target .claude/skills
+npx github:loickaczmarek/buildit-framework install
+npx github:loickaczmarek/buildit-framework update
+npx github:loickaczmarek/buildit-framework status
 ```
 
-Run it from your project (the git top-level directory is used as the project root). The script can also be run from a clone: `bash install.sh --target .claude/skills`.
+Run it from your project (the git top-level directory is used as the project root).
 
-- **Default: the latest release.** Without `--ref`, the installer resolves the latest release, downloads it and prints the resolved tag and commit sha.
+- **`install`** copies the skills into your project. It asks for the target directories (`.claude/skills` for Claude mode, `.agents/skills` for Generic mode) unless you pass `--target`, then saves your choice in `.buildit/config.md` (`## Skills directories`) so that `update` needs no flags.
+- **`update`** is `install` with the saved directories and no prompt. It fails with a clear message if nothing is installed yet.
+- **`status`** reports the installed version against the latest release and changes nothing.
+- **Default: the latest release.** Without `--ref`, the CLI resolves the latest release itself (it does not depend on the ref npx was launched from), downloads it and prints the resolved tag and commit sha.
 - **`--ref <tag|branch|sha>`** installs exactly that ref: `--ref main` is the latest commit (unreleased), `--ref v0.1.0` pins a release.
-- **`--target <dir>`** (repeatable) is the skills directory: `.claude/skills` for Claude mode, `.agents/skills` for Generic mode. Without it, the installer asks (a terminal is needed), then saves your choice in `.buildit/config.md` (`## Skills directories`) so a later run, or an update, needs no flags. `--target` overrides the saved list and replaces it after a successful install.
-- **`--check`** reports the installed version against the latest release and changes nothing; **`--dry-run`** lists the skills that would be added, updated or removed and writes nothing.
+- **`--target <dir>`** (repeatable, `install` only) is a skills directory relative to the project. It overrides the saved list and replaces it after a successful install.
+- **`--dry-run`** (`install` and `update`) lists the skills that would be added, updated or removed and writes nothing.
 
-Only the `buildit-*` skill directories are managed: the prefix `buildit-` is reserved for the framework, a skill that is no longer shipped is removed on update, and every other skill or file in the target directory is left untouched. A rerun on an up-to-date install changes nothing. The installer records the installed version in your project (see [the release rules](.buildit/guidelines/team-practices.md#releases-and-versioning)) and aborts, leaving the existing install untouched, on a failed download, an unknown ref, an unwritable target or an archive without skills. It trusts HTTPS to github.com; no checksum or signature is verified.
+Only the `buildit-*` skill directories are managed: the prefix `buildit-` is reserved for the framework, a skill that is no longer shipped is removed on update, and every other skill or file in the target directory is left untouched. A rerun on an up-to-date install changes nothing. The CLI records the installed version in your project (see [the release rules](.buildit/guidelines/team-practices.md#releases-and-versioning)) and aborts, leaving the existing install untouched, on a failed download, an unknown ref, an unwritable target or an archive without skills. It trusts HTTPS to github.com; no checksum or signature is verified, and nothing downloaded is executed.
 
-**Next step:** run `/buildit-project-bootstrap` to configure the project. The installer does not create or edit `CLAUDE.md`, the guidelines or any `.buildit/config.md` value other than its own `## Skills directories` heading.
+**Next step:** run `/buildit-project-bootstrap` to configure the project. The CLI does not create or edit `CLAUDE.md`, the guidelines or any `.buildit/config.md` value other than its own `## Skills directories` heading.
 
 ---
 
@@ -265,7 +270,7 @@ The `cd` patterns reduce permission prompts: `Bash(cd <project-root>)` and `Bash
 |-----|---------|----------------------|------------|
 | `## Test command` | Shell command that runs the test suite | Validate falls back to ecosystem detection | `buildit-project-bootstrap` (step 4e) |
 | `## Base branch` | Branch the review diff and overlap check compare against | `main` | `buildit-project-bootstrap` (step 4f, from `origin/HEAD`) |
-| `## Skills directories` | Comma-separated, project-relative skills directories the installer manages (e.g. `.claude/skills, .agents/skills`) | The installer prompts | `install.sh` |
+| `## Skills directories` | Comma-separated, project-relative skills directories the installer manages (e.g. `.claude/skills, .agents/skills`) | The installer prompts | the installer CLI (`install`) |
 | `## Task synchronization` | `enabled` or `disabled` | Unconfigured | `buildit-project-bootstrap` (step 6b) or `buildit-plan` |
 | `## Synchronization method` | Plain-language description of tool, target and access method — never a shell command | — | `buildit-project-bootstrap` (step 6b) or `buildit-plan` |
 | `## Synchronization tag` | Tag identifying plan-owned external tickets | `technical` | `buildit-project-bootstrap` (step 6b) or `buildit-plan` |

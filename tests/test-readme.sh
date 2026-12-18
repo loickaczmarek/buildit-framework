@@ -199,6 +199,25 @@ done < <(lines_outside_fences "$README" '^## ' | sort -u)
 n=$(grep -c '^\*\*Manual flow skills\*\*' "$README" || true)
 if [[ "$n" -eq 1 ]]; then ok "AT-R9: Manual flow skills block appears once"; else fail "AT-R9: Manual flow skills block must appear exactly once (found $n)"; fi
 
+# AT-N9: installation through the npx CLI
+INS=$(section "$README" "## Installation")
+INSN=$(normalize <<<"$INS")
+same "AT-N9: '## Installation' appears exactly once" "$(count_outside_fences "$README" "## Installation")" "1"
+before "AT-N9: Installation placed before Setup" "$README" "## Installation" "## Setup"
+for cmd in install update status; do
+  in_text "AT-N9: npx command for $cmd" "$INS" "npx github:loickaczmarek/buildit-framework $cmd"
+done
+in_text_re "AT-N9: default is the latest release" "$INSN" "latest [Rr]elease"
+for opt in --ref --target --dry-run; do in_text "AT-N9: $opt documented" "$INS" "$opt"; done
+in_text_re "AT-N9: Node 18+ prerequisite" "$INSN" "Node 18"
+in_text "AT-N9: next step is the bootstrap skill" "$INS" "/buildit-project-bootstrap"
+in_text "AT-N9: links to the release rules" "$INS" ".buildit/guidelines/team-practices.md#releases-and-versioning"
+in_text_re "AT-N9: buildit- prefix is reserved" "$INSN" "buildit-.*(reserved|managed)"
+absent_in_text "AT-N9: no curl one-liner left" "$INS" "curl"
+absent_in_text "AT-N9: installed-version record file not named in the README section" "$INS" "installed-version"
+CFG=$(section "$README" "## Project configuration")
+in_text "AT-N9: Project configuration table has a Skills directories row" "$CFG" '`## Skills directories`'
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]
