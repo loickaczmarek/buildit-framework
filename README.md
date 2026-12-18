@@ -14,6 +14,12 @@ This configures git to use `scripts/hooks/` as the hooks directory. Every `git p
 
 ---
 
+## Versioning and releases
+
+The framework follows semantic versioning (`vMAJOR.MINOR.PATCH`). By default you get the latest GitHub Release (first release: `v0.1.0`), see [the latest release](https://github.com/loickaczmarek/buildit-framework/releases/latest). `main` is unreleased and may change skill contracts before 1.0. How a release is cut is documented in [`.buildit/guidelines/team-practices.md`](.buildit/guidelines/team-practices.md#releases-and-versioning).
+
+---
+
 ## Running tests
 
 ```bash
