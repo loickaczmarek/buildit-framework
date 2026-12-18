@@ -1,0 +1,14 @@
+{
+  "name": "buildit-framework",
+  "version": "0.1.0",
+  "description": "Multi-agent development workflow: installs the buildit skills into a project.",
+  "bin": {
+    "buildit": "bin/buildit.js"
+  },
+  "engines": {
+    "node": ">=18.3.0"
+  },
+  "scripts": {
+    "test": "bash tests/run-all.sh"
+  }
+}

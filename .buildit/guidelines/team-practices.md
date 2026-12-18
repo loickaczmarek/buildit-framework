@@ -123,6 +123,8 @@ The library exposes: `ok`, `fail`, `require_file`, `require_text` (fixed string)
 
 New test files follow the naming pattern `tests/test-<skill-name>.sh`.
 
+**Offline installer tests.** `tests/test-node-installer.sh` runs `node --test tests/node-installer/*.test.js` and prints the `Results: N passed, M failed` line `tests/run-all.sh` requires. No test reaches the network: `src/source.js` and `src/project.js` read their sources from the environment variables `BUILDIT_API_URL`, `BUILDIT_GIT_URL`, `BUILDIT_ARCHIVE_URL` and `BUILDIT_TTY` (defaults: the public GitHub endpoints), and the tests point them at a local git repository, `git archive` tarballs and a loopback `http` server (`fetch` cannot read `file:` URLs, and production code gets no test-only branch). They are test seams documented in the source headers only, not user-facing options; any new installer behaviour is tested through them, never against github.com. The wrapper also asserts that the legacy shell installer stays removed.
+
 README-wide assertions (structure, Project configuration, Plan files, skill count, diagram alignment) live in `tests/test-readme.sh`; per-skill test files keep their existing checks on that skill's README section. When slicing a README section by heading, use the library's fence-aware `section` helper so `## ` headings inside fenced example blocks do not end the section.
 
 `tests/test-readme.sh` must assert that each skill heading (`### <skill-name>` for every directory in `skills/`) and each top-level README section heading appears exactly once in README.md. When a change rewrites existing documented behaviour (reordered or renamed steps), the per-skill test must also add a negative assertion that the superseded wording is absent from the whole README, not only from the first sliced section. A test that slices only the first matching section, plus presence-only `grep` checks, cannot detect a stale copy left next to the new text. Why: AT-CC-5 in `tests/test-buildit-feature-ship.sh` stopped reading at the first `---`, so a duplicated, contradicting ship section still passed the full suite (669/0).
@@ -150,6 +152,28 @@ The commit description explains the WHY, not the what.
 - `feature/YYYY-MM-DD-short-name`
 - `bugfix/YYYY-MM-DD-short-name`
 - `chore/YYYY-MM-DD-short-name`
+
+## Releases and versioning
+
+**Scheme.** Releases are annotated git tags `vMAJOR.MINOR.PATCH`, always created on `main`. The first tag is `v0.1.0`. The tag is the version: the framework repository holds no version file.
+
+**Bump rules.** The *skill contract* is what installed projects and other skills depend on: skill names and triggers, tracking-file headings, `.buildit/config.md` headings, and the wording of the shared blocks. Pre-1.0, a change to the skill contract bumps MINOR; fixes and additive changes bump PATCH. From `1.0.0`, standard semver applies (a breaking contract change bumps MAJOR).
+
+**Release procedure.** Run by the maintainer, in this order:
+
+1. Check out `main`, up to date with `origin/main`, with a clean working tree.
+2. `bash tests/run-all.sh` passes and CI is green on `main`.
+3. Pick the next version from the bump rules.
+4. Create the tag: `git tag -a vX.Y.Z -m "vX.Y.Z"`.
+5. Push it: `git push origin vX.Y.Z` (the pre-push hook re-runs the suite; do not bypass it).
+6. Publish: `gh release create vX.Y.Z --verify-tag --generate-notes --title vX.Y.Z`.
+7. Verify: `gh release view --json tagName` prints the new tag.
+
+Rules: a published tag is never moved or deleted (fix forward with a new PATCH). Never pass `--prerelease` or `--draft`: the GitHub `releases/latest` endpoint skips both, which would break "latest release". There is no CHANGELOG file (the generated release notes are the changelog) and releases are not automated in CI.
+
+**Latest release.** "Latest release" is the release returned by GitHub `releases/latest` (`gh release view --json tagName`), whose tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. The installer's `git ls-remote --tags` fallback uses the same pattern; resolution mechanics live in `src/source.js` (the installer CLI).
+
+**Installed version record.** A project that installed the framework records the installed version in `.buildit/installed-version`, a machine-written file rewritten whole, with two lines: `tag=<vX.Y.Z or none>` and `sha=<full 40-character commit sha>` (`tag=none` when installed from a branch or a sha). It is a separate file, not a `.buildit/config.md` heading, because `config.md` holds user-edited values and is rewritten by bootstrap. The installer writes it and reads it for "already up to date" and `status`. This format is documented only here.
 
 ## .scratch/
 
