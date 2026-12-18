@@ -18,10 +18,19 @@ for test_file in "$SCRIPT_DIR"/test-*.sh; do
     ANY_FAILURE=1
   fi
   echo "$output"
-  pass=$(echo "$output" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' || echo 0)
-  failed=$(echo "$output" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo 0)
-  TOTAL_PASS=$((TOTAL_PASS + pass))
-  TOTAL_FAIL=$((TOTAL_FAIL + failed))
+  # Counts come only from the file's final "Results: N passed, M failed" line;
+  # a missing or unparseable line is a failure, so a file can never be skipped silently.
+  results=$(echo "$output" | grep -E '^Results: [0-9]+ passed, [0-9]+ failed$' | tail -n1)
+  if [[ -z "$results" ]]; then
+    echo "FAIL: $(basename "$test_file") printed no parseable 'Results: N passed, M failed' line"
+    ANY_FAILURE=1
+    TOTAL_FAIL=$((TOTAL_FAIL + 1))
+  else
+    pass=$(echo "$results" | sed -E 's/^Results: ([0-9]+) passed, ([0-9]+) failed$/\1/')
+    failed=$(echo "$results" | sed -E 's/^Results: ([0-9]+) passed, ([0-9]+) failed$/\2/')
+    TOTAL_PASS=$((TOTAL_PASS + pass))
+    TOTAL_FAIL=$((TOTAL_FAIL + failed))
+  fi
   [[ $status -ne 0 ]] && ANY_FAILURE=1
   echo ""
 done
