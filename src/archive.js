@@ -12,6 +12,8 @@ const { parseTar } = require('./tar');
 const { FatalError } = require('./errors');
 
 const SKILL_NAME_RE = /^buildit-[a-z0-9-]+$/;
+// The skills are a few hundred KB; this only bounds a decompression bomb.
+const MAX_TAR_BYTES = 100 * 1024 * 1024;
 const UNSAFE_PATH_RE = /^\/|(^|\/)\.\.(\/|$)|\\/;
 
 // readArchive(gzipBuffer, ref) -> { sha, skills: [name], files: [{ rel, type, mode, data }] }
@@ -21,9 +23,10 @@ function readArchive(gz, ref) {
   if (gz[0] !== 0x1f || gz[1] !== 0x8b) throw new FatalError(`Download failed for ref '${ref}': not a gzip archive`);
   let parsed;
   try {
-    parsed = parseTar(zlib.gunzipSync(gz));
+    parsed = parseTar(zlib.gunzipSync(gz, { maxOutputLength: MAX_TAR_BYTES }));
   } catch (err) {
-    throw new FatalError(`Archive for '${ref}' cannot be read: ${err.message}`);
+    const reason = err.code === 'ERR_BUFFER_TOO_LARGE' ? 'expands to more than 100 MiB' : err.message;
+    throw new FatalError(`Archive for '${ref}' cannot be read: ${reason}`);
   }
   const { commitId, entries } = parsed;
   if (!/^[0-9a-f]{40}$/.test(commitId || '')) throw fail('carries no commit id (not a git archive): refusing to record an unknown version');

@@ -5,7 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createFixture, contentSnapshot, snapshot, read } = require('./fixture');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+const { BIN, createFixture, contentSnapshot, snapshot, read } = require('./fixture');
 
 let fx;
 let p; // a project with v0.2.0 installed into .claude/skills
@@ -45,6 +47,8 @@ test('AT-N6: an unknown ref', () => fails(['install', '--ref', 'nope-ref'], 1, /
 test('AT-N6: a body that is not gzip', () => fails(['install', '--ref', 'bad-garbage'], 1, /not a gzip archive/));
 
 test('AT-N6: a truncated archive', () => fails(['install', '--ref', 'bad-truncated'], 1, /cannot be read|truncated/i));
+
+test('AT-N6: a decompression bomb is refused', () => fails(['install', '--ref', 'bad-bomb'], 1, /expands to more than 100 MiB/));
 
 test('AT-N6: an archive without skills/', () => fails(['install', '--ref', 'bad-noskills'], 1, /no skills\//));
 
@@ -127,3 +131,35 @@ test('exit code 0 for --help even next to invalid options', async () => {
   const r = await fx.run(p, ['install', '--help', '--ref', '../x']);
   assert.equal(r.code, 0);
 });
+
+// --- Interruption ---------------------------------------------------------------------
+
+// A server that accepts the connection and never answers: the CLI is stuck in the download.
+function hangingServer() {
+  const server = net.createServer((socket) => { socket.on('error', () => {}); });
+  const connected = new Promise((resolve) => server.once('connection', resolve));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, connected, port: server.address().port })));
+}
+
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  test(`${signal} during the download exits ${code} and leaves the install and the temp directory untouched`, async () => {
+    const before = contentSnapshot(p);
+    const { server, connected, port } = await hangingServer();
+    const child = spawn(process.execPath, [BIN, 'install', '--ref', 'main'], {
+      cwd: p,
+      env: { PATH: process.env.PATH, HOME: fx.dir, TMPDIR: fx.tmp, ...fx.seams, BUILDIT_ARCHIVE_URL: `http://127.0.0.1:${port}/{ref}.tgz` },
+    });
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    const closed = new Promise((resolve) => child.on('close', (c, s) => resolve({ c, s })));
+    await connected;
+    child.kill(signal);
+    const { c, s } = await closed;
+    server.close();
+    assert.equal(s, null, 'handled, not killed by the signal');
+    assert.equal(c, code);
+    assert.match(stderr, /interrupted/);
+    assert.equal(contentSnapshot(p), before, 'existing install untouched');
+    assert.deepEqual(fs.readdirSync(fx.tmp), [], 'no temporary directory left behind');
+  });
+}

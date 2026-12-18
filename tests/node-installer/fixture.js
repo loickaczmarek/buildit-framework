@@ -173,6 +173,8 @@ async function createFixture() {
   add('nocommit', goodEntries(top), {});
   add('good', goodEntries(top));
   fs.writeFileSync(path.join(archives, 'bad-garbage.tgz'), 'this is not an archive');
+  // A decompression bomb: ~100 KB on the wire, 101 MiB once gunzipped (limit: 100 MiB).
+  fs.writeFileSync(path.join(archives, 'bad-bomb.tgz'), zlib.gzipSync(Buffer.alloc(101 * 1024 * 1024)));
   const tarGz = zlib.gzipSync(makeTar(goodEntries(top), { commit: FAKE_SHA }).subarray(0, 1000));
   fs.writeFileSync(path.join(archives, 'bad-truncated.tgz'), tarGz);
 

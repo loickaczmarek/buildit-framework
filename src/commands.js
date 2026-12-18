@@ -3,8 +3,10 @@
 // The three commands. `install` and `update` share one flow (update is install with
 // the saved targets and no prompt); `status` only reads.
 //
-// Everything after the last await (download, validate, extract, apply, record) is
-// synchronous, so an interruption can only arrive while nothing is on disk yet.
+// Everything after the last await (extract, apply, record) is synchronous, and
+// bin/buildit.js handles SIGINT/SIGTERM on the event loop: an interruption during the
+// download exits at once with nothing on disk, and one during that synchronous section
+// is held until it has finished and cleaned up its temporary and backup directories.
 
 const fs = require('node:fs');
 const os = require('node:os');
